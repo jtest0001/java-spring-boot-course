@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { modules, phases, milestoneGroups } from '../src/course.ts';
 import { comparisons, lifecycle } from '../src/labs.ts';
-import { emptyProgress, parseProgress } from '../src/progress.ts';
+import { emptyProgress, parseBackup, parseProgress } from '../src/progress.ts';
 
 test('the curriculum has unique modules, complete lessons and valid answer keys', () => {
   assert.equal(modules.length, 12);
@@ -45,4 +45,20 @@ test('exported progress round-trips without losing notes or quiz answers', () =>
   const malicious = parseProgress('{"quiz":{"__proto__":[0]},"notes":{"__proto__":"unsafe"}}');
   assert.deepEqual(Object.keys(malicious.quiz), []);
   assert.deepEqual(Object.keys(malicious.notes), []);
+});
+
+test('backup import accepts complete exports, including an empty progress snapshot', () => {
+  const progress = { completed: ['java-0'], quiz: { java: [1, 2] }, milestones: ['0-0'], notes: { 'java-0': 'Useful note' }, pace: 6 };
+  for (const p of [progress, emptyProgress()]) assert.deepEqual(parseBackup(JSON.stringify({ version: 1, ...p })), p);
+});
+
+test('backup import rejects malformed or partial progress instead of repairing it', () => {
+  const backup = { version: 1, ...emptyProgress() };
+  for (const patch of [
+    { version: 2 }, { completed: [7] }, { completed: ['java-9'] }, { completed: ['java-0', 'java-0'] },
+    { milestones: ['9-9'] }, { quiz: [] }, { quiz: { java: [0, 3] } }, { quiz: { java: [1] } }, { quiz: { unknown: [1, 2] } },
+    { notes: undefined }, { notes: [] }, { notes: { 'java-0': 7 } }, { notes: { 'java-0': 'x'.repeat(10001) } },
+    { pace: 7 }, { pace: '8' }
+  ]) assert.throws(() => parseBackup(JSON.stringify({ ...backup, ...patch })));
+  for (const value of ['{oops', 'null', '[]', '{"version":1,"completed":[],"quiz":{},"milestones":[]}']) assert.throws(() => parseBackup(value));
 });
