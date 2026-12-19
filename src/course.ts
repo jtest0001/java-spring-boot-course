@@ -15,7 +15,7 @@ export const modules: Module[] = [
     code: `public record TaskResponse(Long id, String title, boolean completed) {}\n\nList<TaskResponse> tasks = List.of(\n    new TaskResponse(1L, "Learn Spring", false),\n    new TaskResponse(2L, "Review Java", true)\n);\n\nList<String> openTitles = tasks.stream()\n    .filter(task -> !task.completed())\n    .map(TaskResponse::title)\n    .toList();`,
     lab: ['Use JDK 21 and your IDE to create a small Java project.', 'Implement TaskResponse, TaskStore and an in-memory store.', 'Write filtering and sorting functions without any Spring dependencies.', 'Trigger and handle a missing-task exception.'],
     done: ['You can read a Java method signature without translating every token.', 'You can explain records, interfaces, generics and null handling.'],
-    quiz: [q('Which is the best DTO for an immutable task response?', ['A mutable global Map', 'A Java record', 'A static service singleton'], 1, 'Records provide a concise data carrier with component accessors and value-based equality. Do not confuse DTOs with JPA entities.'), q('How does Java request handling differ from Node’s typical model?', ['Java always uses one event loop', 'Each request must start a JVM', 'Servlet requests can execute concurrently on managed threads'], 2, 'Spring MVC commonly uses servlet-container threads. Avoid request-specific mutable fields in singleton beans.')],
+    quiz: [q('Which is the best DTO for an immutable task response?', ['An ordinary class exposing mutable public fields', 'A Java record', 'A mutable JavaBean with setters'], 1, 'Records provide a concise data carrier with component accessors and value-based equality. Do not confuse DTOs with JPA entities.'), q('How does Java request handling differ from Node’s typical model?', ['Each controller instance is isolated to one request', 'Singleton service fields are isolated per request', 'Servlet requests can execute concurrently on managed threads'], 2, 'Spring MVC commonly uses servlet-container threads. Avoid request-specific mutable fields in singleton beans.')],
     resource: ['Java learning hub', 'https://dev.java/learn/']
   },
   {
@@ -54,10 +54,10 @@ export const modules: Module[] = [
       l('Status codes & response headers', 'Return 200 for a successful read, 201 with Location for creation and 204 for a successful operation with no body. Use 400 for malformed/invalid input, 401 for missing/invalid authentication, 403 for forbidden access and 404 for absent resources. HTTP PUT and DELETE are intended to be idempotent in effect.', 'res.status(201).json(task) becomes ResponseEntity.created(uri).body(task). A 204 response must not contain JSON.', 'Implement create, update and delete routes. Return a Location header for creation.', 'Use curl -i to verify status, headers and body independently.'),
       l('Pagination, sorting & API design', 'An unbounded list does not scale. Accept a bounded page size and stable sort; return a deliberately shaped response with items, page, size and total. Validate or allowlist sort fields. Keep dates unambiguous: Instant is suitable for UTC timestamps, LocalDate for date-only business values.', 'This is the same API contract your TanStack Query pagination needs. Avoid tying clients to a framework-internal Page JSON shape.', 'Add page and size query parameters, cap size at 100 and sort by createdAt then id.', 'A React client can tell whether another page exists and sees deterministic ordering.')
     ],
-    code: `public record CreateTaskRequest(@NotBlank String title) {}\npublic record TaskResponse(Long id, String title, boolean completed) {}\n\n@RestController\n@RequestMapping("/api/tasks")\nclass TaskController {\n    private final TaskService service;\n    TaskController(TaskService service) { this.service = service; }\n\n    @PostMapping\n    ResponseEntity<TaskResponse> create(\n            @Valid @RequestBody CreateTaskRequest input) {\n        TaskResponse task = service.create(input);\n        return ResponseEntity.created(\n            URI.create("/api/tasks/" + task.id())).body(task);\n    }\n}`,
+    code: `// Package-private records can share this teaching file.\n// In a real project, put each public DTO in its own named .java file.\nrecord CreateTaskRequest(@NotBlank String title) {}\nrecord TaskResponse(Long id, String title, boolean completed) {}\n\n@RestController\n@RequestMapping("/api/tasks")\nclass TaskController {\n    private final TaskService service;\n    TaskController(TaskService service) { this.service = service; }\n\n    @PostMapping\n    ResponseEntity<TaskResponse> create(\n            @Valid @RequestBody CreateTaskRequest input) {\n        TaskResponse task = service.create(input);\n        return ResponseEntity.created(\n            URI.create("/api/tasks/" + task.id())).body(task);\n    }\n}`,
     lab: ['Build CRUD /api/tasks endpoints using DTOs.', 'Document example requests, status codes and response fields.', 'Add bounded pagination and predictable sorting.', 'Call all routes using curl or an HTTP client before connecting React.'],
     done: ['Create returns 201 and Location; delete returns an empty 204.', 'No entity is returned directly from a controller.'],
-    quiz: [q('What does @RequestBody do?', ['Reads a query parameter', 'Deserializes the request body into an object', 'Runs the database migration'], 1, 'Jackson converts JSON into the declared DTO. @Valid requests Bean Validation after binding.'), q('Which is the best creation response?', ['201 with Location and the response DTO', '204 with a JSON body', '200 containing a database password'], 0, '201 communicates creation and Location points to the new resource.')],
+    quiz: [q('What does @RequestBody do?', ['Reads a query parameter', 'Deserializes the request body into an object', 'Runs the database migration'], 1, 'Jackson converts JSON into the declared DTO. @Valid requests Bean Validation after binding.'), q('Which is the best creation response?', ['201 with Location and the response DTO', '204 with a JSON body', '202 Accepted while returning the created resource synchronously'], 0, '201 communicates creation and Location points to the new resource.')],
     resource: ['Building a RESTful service', 'https://spring.io/guides/gs/rest-service/']
   },
   {
@@ -68,7 +68,7 @@ export const modules: Module[] = [
       l('ProblemDetail & business rules', 'ProblemDetail represents standard HTTP problem details: type, title, status, detail and instance, with optional extensions. Distinguish input validation from business invariants: a syntactically valid change can still violate a domain rule. Choose consistent 409 conflict responses for conflicting state.', 'Like a shared ApiError type in TypeScript, one documented shape keeps client error handling predictable.', 'Return ProblemDetail for missing tasks and add fieldErrors as an extension for invalid DTOs.', 'Document the difference between 400, 404 and 409 with concrete examples.'),
       l('Validation is not authorization', 'A valid ownerId is not proof the requester may act as that owner. Derive identity from the authenticated principal. Constraints improve input quality; database constraints preserve invariants under concurrency; authorization checks enforce permissions. All are necessary at different boundaries.', 'Frontend validation is UX, not a trust boundary. The same applies when the frontend and backend are both yours.', 'Reject attempts to change another user’s task even when every field validates.', 'A direct HTTP request cannot bypass the ownership rule by skipping the React form.')
     ],
-    code: `public record CreateTaskRequest(\n    @NotBlank @Size(max = 120) String title\n) {}\n\n@RestControllerAdvice\nclass ApiErrors {\n    @ExceptionHandler(TaskNotFoundException.class)\n    ProblemDetail notFound(TaskNotFoundException ex) {\n        return ProblemDetail.forStatusAndDetail(\n            HttpStatus.NOT_FOUND, "Task not found");\n    }\n}\n// Also map MethodArgumentNotValidException to fieldErrors.\n// Do not expose ex.getMessage() from arbitrary exceptions.`,
+    code: `public record CreateTaskRequest(\n    @NotBlank @Size(max = 120) String title\n) {}\n\n@RestControllerAdvice\nclass ApiErrors {\n    @ExceptionHandler(TaskNotFoundException.class)\n    ProblemDetail notFound(TaskNotFoundException ex) {\n        return ProblemDetail.forStatusAndDetail(\n            HttpStatus.NOT_FOUND, "Task not found");\n    }\n\n    @ExceptionHandler(MethodArgumentNotValidException.class)\n    ProblemDetail invalidFields(MethodArgumentNotValidException ex) {\n        var problem = ProblemDetail.forStatus(HttpStatus.BAD_REQUEST);\n        Map<String, String> fieldErrors = new LinkedHashMap<>();\n        ex.getBindingResult().getFieldErrors().forEach(error ->\n            fieldErrors.putIfAbsent(error.getField(), error.getDefaultMessage()));\n        problem.setProperty("fieldErrors", fieldErrors);\n        return problem;\n    }\n}\n// Unexpected exceptions must not expose internal messages.`,
     lab: ['Add constraints to request DTOs.', 'Create one controller advice for known domain failures.', 'Return ProblemDetail with documented fieldErrors.', 'Test invalid JSON, invalid DTOs and a missing id separately.'],
     done: ['Errors have predictable status and shape.', 'Responses never include stack traces or SQL internals.'],
     quiz: [q('Where should you map a domain exception to HTTP 404?', ['In a React component', 'In @RestControllerAdvice', 'In a database password'], 1, 'Controller advice keeps HTTP exception mapping centralized and out of business services.'), q('Does @Valid authorize the caller to edit a resource?', ['Yes, if the DTO contains ownerId', 'Yes, for POST only', 'No; authorization is a separate check'], 2, 'Validation checks data constraints, not the caller’s permissions.')],
@@ -181,3 +181,29 @@ export const milestoneGroups = [
   { name: '03 · Trust & confidence', items: ['Protect API routes with Spring Security', 'Prove user A cannot access user B’s tasks', 'Test transaction rollback on a failed multi-write operation', 'Add service unit tests and MockMvc API tests', 'Pass PostgreSQL Testcontainers integration tests', 'Run a browser CRUD journey and an auth-failure scenario'] },
   { name: '04 · Ready to share', items: ['Build and run the production jar/container', 'Configure health checks, safe logs and external secrets', 'Document migrations, backups and deployment steps', 'Explain one successful and one failed request end to end', 'Publish a README with architecture and tradeoffs'] }
 ];
+
+export const lessonSamples: Record<string, string> = {
+  'java-1': `// Package-private types for one teaching file; import java.util.List.
+record TaskResponse(Long id, String title, boolean completed) {}
+
+interface TaskStore {
+    List<TaskResponse> findAll();
+}
+
+class InMemoryTaskStore implements TaskStore {
+    public List<TaskResponse> findAll() {
+        return List.of(new TaskResponse(1L, "Learn Spring", false));
+    }
+}
+
+class TaskService {
+    private final TaskStore store;
+
+    TaskService(TaskStore store) { this.store = store; }
+
+    List<TaskResponse> all() { return store.findAll(); }
+}
+
+// Inside main(): new TaskService(new InMemoryTaskStore()).all();
+`
+};
