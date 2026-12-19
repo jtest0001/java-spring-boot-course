@@ -52,12 +52,17 @@ test('backup import accepts complete exports, including an empty progress snapsh
   for (const p of [progress, emptyProgress()]) assert.deepEqual(parseBackup(JSON.stringify({ version: 1, ...p })), p);
 });
 
+test('backup import restores exported capstone project notes', () => {
+  const p = { ...emptyProgress(), notes: { capstone: 'Project decisions' } };
+  assert.deepEqual(parseBackup(JSON.stringify({ version: 1, ...p })), p);
+});
+
 test('backup import rejects malformed or partial progress instead of repairing it', () => {
   const backup = { version: 1, ...emptyProgress() };
   for (const patch of [
     { version: 2 }, { completed: [7] }, { completed: ['java-9'] }, { completed: ['java-0', 'java-0'] },
     { milestones: ['9-9'] }, { quiz: [] }, { quiz: { java: [0, 3] } }, { quiz: { java: [1] } }, { quiz: { unknown: [1, 2] } },
-    { notes: undefined }, { notes: [] }, { notes: { 'java-0': 7 } }, { notes: { 'java-0': 'x'.repeat(10001) } },
+    { notes: undefined }, { notes: [] }, { notes: { 'java-0': 7 } }, { notes: { 'java-0': 'x'.repeat(10001) } }, { notes: { unknown: 'Note' } },
     { pace: 7 }, { pace: '8' }
   ]) assert.throws(() => parseBackup(JSON.stringify({ ...backup, ...patch })));
   for (const value of ['{oops', 'null', '[]', '{"version":1,"completed":[],"quiz":{},"milestones":[]}']) assert.throws(() => parseBackup(value));

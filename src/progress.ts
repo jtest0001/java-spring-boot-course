@@ -13,7 +13,7 @@ const isQuiz = (value: unknown): value is Progress['quiz'] =>
   isRecord(value) && Object.entries(value).every(([id, answers]) =>
     Array.isArray(answers) && answers.length === quizSizes.get(id) && answers.every(a => Number.isInteger(a) && a >= 0 && a <= 2));
 const isNotes = (value: unknown): value is Progress['notes'] =>
-  isRecord(value) && Object.entries(value).every(([id, note]) => lessonIds.has(id) && typeof note === 'string' && note.length <= 10000);
+  isRecord(value) && Object.entries(value).every(([id, note]) => (id === 'capstone' || lessonIds.has(id)) && typeof note === 'string' && note.length <= 10000);
 
 export function parseBackup(text: string): Progress {
   const raw: unknown = JSON.parse(text);
