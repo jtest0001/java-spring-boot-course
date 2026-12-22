@@ -21,6 +21,10 @@ npm start
 
 The production server listens on `0.0.0.0:4173`. Set `PORT` to use another port. Windows users can set it with PowerShell's `$env:PORT` before running `npm start`.
 
+## GitHub Pages
+
+In [Settings → Pages](https://github.com/jtest0001/java-spring-boot-course/settings/pages), set the publishing source to **GitHub Actions**. The **Deploy to GitHub Pages** workflow publishes [Spring Path](https://jtest0001.github.io/java-spring-boot-course/) on pushes to `main` and can also be run manually from the Actions tab.
+
 ## Included
 
 - 12 modules, 48 lessons, 12 hands-on labs, 24 quiz questions; approximately 64 hours.
